@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://beautify.plus/schemas/quarterly-anonymized-report-v1.json",
+  "title": "Beautify.plus Anonymized Quarterly Facial-Analysis Report Schema",
+  "description": "Template schema for future strictly aggregated, non-personal quarterly reports. Publication gate: minimum N >= 300–500 unique completed scans per quarter and strict k-anonymity cell suppression (min_cell_n >= 20). Zero user IDs, zero photos, zero landmarks, zero free text, zero medical diagnoses (152-ФЗ compliant).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "report_id",
+    "period",
+    "publication_gate",
+    "privacy_guarantees",
+    "catalog_versions",
+    "sample_summary",
+    "zone_aggregates",
+    "procedure_level_demand",
+    "limitations"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "report_id": {
+      "type": "string",
+      "pattern": "^beautify-q[1-4]-20[0-9]{2}$",
+      "examples": ["beautify-q1-2027"]
+    },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_date", "end_date", "timezone"],
+      "properties": {
+        "start_date": { "type": "string", "format": "date" },
+        "end_date": { "type": "string", "format": "date" },
+        "timezone": { "type": "string", "const": "UTC" }
+      }
+    },
+    "publication_gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min_total_scans", "min_cell_n", "actual_total_scans", "gate_passed"],
+      "properties": {
+        "min_total_scans": { "type": "integer", "minimum": 300 },
+        "min_cell_n": { "type": "integer", "minimum": 20 },
+        "actual_total_scans": { "type": "integer", "minimum": 0 },
+        "gate_passed": { "type": "boolean" }
+      }
+    },
+    "privacy_guarantees": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contains_user_identifiers",
+        "contains_images",
+        "contains_raw_landmarks",
+        "contains_free_text",
+        "contains_health_pii",
+        "suppression_policy",
+        "rounding_policy"
+      ],
+      "properties": {
+        "contains_user_identifiers": { "const": false },
+        "contains_images": { "const": false },
+        "contains_raw_landmarks": { "const": false },
+        "contains_free_text": { "const": false },
+        "contains_health_pii": { "const": false },
+        "suppression_policy": {
+          "type": "string",
+          "const": "Cells with n < min_cell_n are omitted or replaced with null before export."
+        },
+        "rounding_policy": {
+          "type": "string",
+          "const": "Shares rounded to 0.1%; counts rounded down to nearest multiple of 10 when below 1000 if needed to prevent differencing across quarters."
+        }
+      }
+    },
+    "catalog_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference_catalog_version", "metric_registry_version", "report_catalog_version", "procedures_count", "reference_metrics_count"],
+      "properties": {
+        "reference_catalog_version": { "type": "string", "examples": ["2026.08.22-v1"] },
+        "metric_registry_version": { "type": "string", "examples": ["2026.08.20-v2"] },
+        "report_catalog_version": { "type": "string", "examples": ["2026.08.21-v1"] },
+        "procedures_count": { "type": "integer", "const": 64 },
+        "reference_metrics_count": { "type": "integer", "const": 168 }
+      }
+    },
+    "sample_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["completed_scans_n", "rejected_low_quality_pct", "age_brackets_pct", "photo_slots_coverage_pct"],
+      "properties": {
+        "completed_scans_n": { "type": "integer", "minimum": 300 },
+        "rejected_low_quality_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "age_brackets_pct": {
+          "type": "object",
+          "description": "Broad age buckets only (minimum 20+ years; cells with n < min_cell_n omitted).",
+          "additionalProperties": { "type": ["number", "null"], "minimum": 0, "maximum": 100 }
+        },
+        "photo_slots_coverage_pct": {
+          "type": "object",
+          "additionalProperties": { "type": ["number", "null"], "minimum": 0, "maximum": 100 }
+        }
+      }
+    },
+    "zone_aggregates": {
+      "type": "array",
+      "description": "Aggregate share of scans where a zone had at least one descriptive metric outside the FairFace typical band (p20–p80). No individual diagnoses.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zone_key", "evaluated_n", "metrics"],
+        "properties": {
+          "zone_key": {
+            "type": "string",
+            "enum": ["eyebrows", "eyes", "nose", "lips", "cheeks", "jaw", "chin", "smile", "neck", "ears", "skin", "hair"]
+          },
+          "evaluated_n": { "type": "integer", "minimum": 20 },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["metric_key", "n", "p10", "p25", "p50", "p75", "p90", "outside_typical_band_pct"],
+              "properties": {
+                "metric_key": { "type": "string" },
+                "n": { "type": "integer", "minimum": 20 },
+                "p10": { "type": "number" },
+                "p25": { "type": "number" },
+                "p50": { "type": "number" },
+                "p75": { "type": "number" },
+                "p90": { "type": "number" },
+                "outside_typical_band_pct": { "type": "number", "minimum": 0, "maximum": 100 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "procedure_level_demand": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Share of users explicitly opting into each intervention level in onboarding (no individual contraindication health fields exported).",
+      "required": ["topical_pct", "non_invasive_pct", "non_surgical_pct", "surgical_pct"],
+      "properties": {
+        "topical_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "non_invasive_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "non_surgical_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "surgical_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" }
+    }
+  }
+}
